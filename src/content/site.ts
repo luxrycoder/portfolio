@@ -14,6 +14,7 @@ import taskWebsite from "@/assets/work/task-website.jpg";
 
 export const site = {
   name: "Jeremiah Oyebode",
+  alias: "Luxry",
   // Netlify sets URL at build time, to the custom domain once there is one
   url: process.env.URL ?? "http://localhost:3000",
   role: "Enterprise Systems Engineer",

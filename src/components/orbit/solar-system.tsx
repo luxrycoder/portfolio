@@ -235,7 +235,7 @@ export function SolarSystem() {
           )}
         >
           <p className={cn("font-mono text-[11px] text-muted-foreground", arrive)} style={{ animationDelay: "1.6s" }}>
-            {site.role} · {site.location}
+            {site.role} · {site.location} · aka {site.alias}
           </p>
           <PaintedHeadline drawn={opened} />
           <p className={cn("max-w-md text-[13px] leading-relaxed text-muted-foreground lg:text-base", arrive)} style={{ animationDelay: "2.4s" }}>
