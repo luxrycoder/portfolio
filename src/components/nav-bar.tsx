@@ -1,5 +1,6 @@
 "use client";
 
+import { Download, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -11,7 +12,6 @@ const links = [
   { label: "Selected work", href: "/#work" },
   { label: "About", href: "/#about" },
   { label: "Contact", href: "/#contact" },
-  { label: "Resume", href: site.resume },
 ];
 
 /** Name, links and theme switch. On phones the links sit behind a menu button. */
@@ -43,25 +43,27 @@ export function NavBar({
       >
         {links.map((link) => (
           <li key={link.label}>
-            {link.href ? (
-              <Link
-                href={link.href}
-                onClick={(event) => {
-                  setOpen(false);
-                  if (onNavigate?.(link.href)) event.preventDefault();
-                }}
-                className="block py-3 hover:text-foreground"
-              >
-                {link.label}
-              </Link>
-            ) : (
-              <span className="block py-3">
-                {link.label}
-                <span className="text-xs"> soon</span>
-              </span>
-            )}
+            <Link
+              href={link.href}
+              onClick={(event) => {
+                setOpen(false);
+                if (onNavigate?.(link.href)) event.preventDefault();
+              }}
+              className="block py-3 hover:text-foreground"
+            >
+              {link.label}
+            </Link>
           </li>
         ))}
+        {/* One link to read it, one to keep it */}
+        <li className="flex items-center gap-1">
+          <a href={site.resume} target="_blank" rel="noreferrer" className="block py-3 hover:text-foreground">
+            Resume
+          </a>
+          <a href={site.resume} download aria-label="Download resume" title="Download resume" className="grid size-9 place-items-center hover:text-foreground">
+            <Download aria-hidden className="size-4" />
+          </a>
+        </li>
       </ul>
       <ThemeToggle />
       <button
@@ -72,7 +74,7 @@ export function NavBar({
         aria-label="Menu"
         className="grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground hover:text-foreground sm:hidden"
       >
-        <span aria-hidden>{open ? "✕" : "☰"}</span>
+        {open ? <X aria-hidden className="size-5" /> : <Menu aria-hidden className="size-5" />}
       </button>
     </nav>
   );

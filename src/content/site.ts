@@ -38,8 +38,8 @@ export const site = {
   academy: "https://protechrise.com",
   // Shown publicly
   email: "ojeremiah721@gmail.com",
-  // Link to your CV when it is ready, e.g. "/cv.pdf". Empty shows "Resume" greyed out.
-  resume: "",
+  // A PDF in public/. It has no phone number, like the rest of the site
+  resume: "/Jeremiah_Oyebode_Resume.pdf",
   experience: [
     {
       role: "Enterprise Systems Engineer",

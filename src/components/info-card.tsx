@@ -1,3 +1,5 @@
+import { ArrowUpRight } from "lucide-react";
+
 /** A titled card that ends in one outside link. */
 export function InfoCard({
   id,
@@ -20,7 +22,7 @@ export function InfoCard({
       <h3 className="text-2xl font-bold">{title}</h3>
       <p className="grow leading-relaxed text-muted-foreground">{children}</p>
       <a href={href} target="_blank" rel="noreferrer" className="text-primary hover:underline">
-        {linkText} ↗
+        {linkText} <ArrowUpRight aria-hidden className="inline size-4" />
       </a>
     </section>
   );

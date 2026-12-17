@@ -1,5 +1,6 @@
 "use client";
 
+import { Moon, Sun } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
 import { createPortal, flushSync } from "react-dom";
 
@@ -77,16 +78,7 @@ export function ThemeToggle() {
       aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
       className="grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground hover:text-foreground"
     >
-      <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-        {dark ? (
-          <>
-            <circle cx="12" cy="12" r="4" />
-            <path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.500 17.500 19 19M19 5l-1.5 1.5M6.500 17.500 5 19" />
-          </>
-        ) : (
-          <path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10Z" />
-        )}
-      </svg>
+      {dark ? <Sun aria-hidden className="size-4" /> : <Moon aria-hidden className="size-4" />}
     </button>
     {/* On the body, so it can see and recolour everything behind it */}
     {spot &&

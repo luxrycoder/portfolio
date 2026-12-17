@@ -1,3 +1,4 @@
+import { ArrowUpRight, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -55,7 +56,7 @@ export function ProjectPanel({
           aria-label="Close and return to the overview"
           className="absolute right-3 top-3 z-10 grid size-9 place-items-center rounded-md text-lg leading-none text-muted-foreground hover:text-foreground"
         >
-          ✕
+          <X aria-hidden className="size-5" />
         </button>
         <div className={cn("flex min-h-24 flex-1 flex-col gap-1.5", reveal(1))}>
           <p className="flex h-7 items-center pr-12 font-mono text-[11px] tracking-widest text-primary">
@@ -86,9 +87,9 @@ export function ProjectPanel({
         <Link
           href={`/work/${planet.slug}`}
           onClick={onLaunch}
-          className={cn("flex h-10 shrink-0 items-center justify-center rounded-md bg-primary text-sm font-semibold text-primary-foreground md:h-11", reveal(3))}
+          className={cn("flex h-10 shrink-0 items-center justify-center gap-1 rounded-md bg-primary text-sm font-semibold text-primary-foreground md:h-11", reveal(3))}
         >
-          Launch Project ↗
+          Launch Project <ArrowUpRight aria-hidden className="size-4" />
         </Link>
       </div>
     </aside>

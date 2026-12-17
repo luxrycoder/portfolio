@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 const WELCOME = "Welcome to Luxry's Galaxy";
@@ -82,7 +83,7 @@ export function Welcome({ onOpen }: { onOpen: () => void }) {
       </p>
       {stage === "typing" && (
         <button type="button" className="absolute bottom-6 right-6 py-2 font-mono text-xs text-muted-foreground hover:text-foreground">
-          Skip ›
+          Skip <ChevronRight aria-hidden className="inline size-3.5" />
         </button>
       )}
     </div>

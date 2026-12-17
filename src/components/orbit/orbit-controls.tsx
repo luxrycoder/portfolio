@@ -1,3 +1,5 @@
+import { Pause, Play, RotateCcw, RotateCw } from "lucide-react";
+
 import { cn } from "@/lib/utils";
 
 const BUTTON = "grid size-9 place-items-center rounded-md bg-card/80 text-sm text-muted-foreground hover:text-foreground";
@@ -27,13 +29,13 @@ export function OrbitControls({
       )}
     >
       <button type="button" className={BUTTON} aria-label="Turn left" title="Turn left" onClick={() => onTurn(-0.5)}>
-        <span aria-hidden>↺</span>
+        <RotateCcw aria-hidden className="size-4" />
       </button>
       <button type="button" className={BUTTON} aria-label="Turn right" title="Turn right" onClick={() => onTurn(0.5)}>
-        <span aria-hidden>↻</span>
+        <RotateCw aria-hidden className="size-4" />
       </button>
       <button type="button" className={BUTTON} aria-label={pause} title={pause} onClick={onPause}>
-        <span aria-hidden>{paused ? "▶" : "❚❚"}</span>
+        {paused ? <Play aria-hidden className="size-4" /> : <Pause aria-hidden className="size-4" />}
       </button>
     </div>
   );

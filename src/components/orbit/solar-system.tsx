@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowDown } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -256,7 +257,7 @@ export function SolarSystem() {
             start && opened ? "opacity-100 delay-[7s]" : "opacity-0",
           )}
         >
-          Drag to look around · Scroll to explore <span aria-hidden className={cn("inline-block", !paused && "animate-bounce motion-reduce:animate-none")}>↓</span>
+          Drag to look around · Scroll to explore <ArrowDown aria-hidden className={cn("inline size-3.5", !paused && "animate-bounce motion-reduce:animate-none")} />
         </p>
 
         <p
