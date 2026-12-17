@@ -30,8 +30,9 @@ export default async function ProjectPage({ params }: PageProps<"/work/[slug]">)
 
   return (
     <Shell>
+    <div aria-hidden className="from-black pointer-events-none fixed inset-0 z-50 bg-black" />
     <SiteHeader />
-    <main className="flex flex-col gap-10">
+    <main id="content" tabIndex={-1} className="flex flex-col gap-10">
       <header className="flex max-w-3xl flex-col gap-4">
         <Link href="/#work" className="text-sm text-primary hover:underline">
           ← All work

@@ -1,21 +1,21 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { NavBar } from "@/components/nav-bar";
+import { PaintedHeadline } from "@/components/painted-headline";
+import { isDark, watchTheme } from "@/components/theme-toggle";
+import { Welcome } from "@/components/welcome";
 import { site } from "@/content/site";
 import { cn } from "@/lib/utils";
 
 import { HERO, PHASE, SEGMENT, planets } from "./config";
-import { Preview } from "./preview";
+import { OrbitControls } from "./orbit-controls";
+import { PlanetDots } from "./planet-dots";
+import { ProjectPanel } from "./project-panel";
 import { createScene, type ScreenPoint } from "./scene";
-
-const nav = [
-  { label: "Selected work", href: "#work" },
-  { label: "About", href: "#about" },
-  { label: "Contact", href: "#contact" },
-  { label: "Resume", href: site.linkedin },
-];
 
 export function SolarSystem() {
   const section = useRef<HTMLElement>(null);
@@ -25,7 +25,17 @@ export function SolarSystem() {
   const sunLabel = useRef<HTMLParagraphElement>(null);
   const [hud, setHud] = useState({ index: 0, step: 0 });
   const [hero, setHero] = useState(true);
+  const [start, setStart] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [launching, setLaunching] = useState(false);
+  const engine = useRef<{ scene: ReturnType<typeof createScene>; snap: () => void } | null>(null);
+  const drag = useRef<{ x: number; y: number; moved: number } | null>(null);
+  const timer = useRef(0);
+  const router = useRouter();
+  const [opened, setOpened] = useState(false);
+  const openedRef = useRef(false);
+  const [paused, setPaused] = useState(false);
+  const pausedRef = useRef(false);
 
   useEffect(() => {
     const root = section.current!;
@@ -33,7 +43,7 @@ export function SolarSystem() {
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     let scene: ReturnType<typeof createScene>;
     try {
-      scene = createScene(canvasHost.current!, still);
+      scene = createScene(canvasHost.current!, still, isDark());
     } catch {
       const id = requestAnimationFrame(() => setFailed(true));
       return () => cancelAnimationFrame(id);
@@ -41,7 +51,8 @@ export function SolarSystem() {
 
     const target = () => {
       const range = root.offsetHeight - view.offsetHeight;
-      return Math.min(1, Math.max(0, -root.getBoundingClientRect().top / range));
+      // Zero while the page is hidden in memory, which would otherwise give NaN
+      return range > 0 ? Math.min(1, Math.max(0, -root.getBoundingClientRect().top / range)) : 0;
     };
     const place = (element: HTMLElement | null, point: ScreenPoint, opacity: number) => {
       if (!element) return;
@@ -56,22 +67,28 @@ export function SolarSystem() {
     let raf = 0;
     let onScreen = true;
 
+    // Take up the new scroll position at once, without playing what lies between
+    engine.current = { scene, snap: () => (progress = target()) };
+
     const tick = (now: number) => {
       const delta = previous ? Math.min(0.05, (now - previous) / 1000) : 1 / 60;
       previous = now;
       // Lerp 0.08 per 60fps frame, the same speed on any refresh rate
       progress += (target() - progress) * (still ? 1 : 1 - Math.pow(0.92, delta * 60));
 
-      const frame = scene.render(progress, delta);
+      const frame = scene.render(progress, delta, openedRef.current, pausedRef.current);
       const overview = (1 - Math.min(1, frame.focus * 3)) * frame.reveal;
       frame.labels.forEach((point, i) => place(labels.current[i], point, overview));
       place(sunLabel.current, frame.sun, overview);
 
       const index = Math.min(planets.length - 1, Math.max(0, Math.floor((progress - HERO) / SEGMENT)));
       const local = (progress - HERO) / SEGMENT - index;
-      const step = progress < HERO || local > PHASE.leave ? 0 : PHASE.steps.filter((at) => local >= at).length;
+      const settled = frame.flight > 0.65;
+      const step =
+        !settled || progress < HERO || local > PHASE.leave ? 0 : PHASE.steps.filter((at) => local >= at).length;
       setHud((old) => (old.index === index && old.step === step ? old : { index, step }));
-      setHero(progress < HERO * 0.7);
+      setHero(frame.focus < 0.1 && step === 0);
+      setStart(progress < HERO * 0.7);
       raf = requestAnimationFrame(tick);
     };
 
@@ -79,6 +96,7 @@ export function SolarSystem() {
     const sync = () => {
       cancelAnimationFrame(raf);
       previous = 0;
+      progress = target();
       if (onScreen && !document.hidden) raf = requestAnimationFrame(tick);
     };
     const visibility = new IntersectionObserver(([entry]) => {
@@ -86,6 +104,9 @@ export function SolarSystem() {
       sync();
     });
     const size = new ResizeObserver(() => scene.resize());
+    const unwatch = watchTheme(() => scene.setTheme(isDark()));
+    // The theme may have changed while this page was kept in memory
+    scene.setTheme(isDark());
     visibility.observe(root);
     size.observe(view);
     document.addEventListener("visibilitychange", sync);
@@ -94,24 +115,46 @@ export function SolarSystem() {
     return () => {
       cancelAnimationFrame(raf);
       visibility.disconnect();
+      unwatch();
       size.disconnect();
       document.removeEventListener("visibilitychange", sync);
       scene.dispose();
+      engine.current = null;
+      // The page is kept in memory after leaving it, so undo the launch
+      clearTimeout(timer.current);
+      setLaunching(false);
     };
   }, []);
 
-  /** Scroll to the point where planet `i` has its whole panel showing. */
-  const jump = (i: number) => {
+  /** Go straight to a planet, or to the overview with -1. */
+  const go = (i: number) => {
     const root = section.current!;
     const range = root.offsetHeight - stage.current!.offsetHeight;
-    const at = HERO + SEGMENT * (i + 0.66);
-    window.scrollTo({ top: root.offsetTop + at * range, behavior: "smooth" });
+    const at = i < 0 ? 0 : HERO + SEGMENT * (i + 0.66);
+    engine.current?.scene.fly();
+    window.scrollTo({ top: root.offsetTop + at * range, behavior: "instant" });
+    engine.current?.snap();
   };
+
+  const launch = (event: React.MouseEvent, i: number) => {
+    const newTab = event.metaKey || event.ctrlKey || event.shiftKey;
+    if (newTab || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    event.preventDefault();
+    setLaunching(true);
+    engine.current?.scene.launch(i);
+    timer.current = window.setTimeout(() => router.push(`/work/${planets[i].slug}`), 1150);
+  };
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && hud.step > 0 && go(-1);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   if (failed) {
     return (
       <section id="work" className="mx-auto flex max-w-6xl flex-col gap-6 px-5 py-16">
-        <h1 className="text-4xl font-bold">{site.headline}</h1>
+        <h1 className="text-4xl font-bold">{site.headlineLines.join(" ")}</h1>
         {planets.map((planet) => (
           <Link key={planet.slug} href={`/work/${planet.slug}`} className="rounded border bg-card p-4">
             <span className="block font-bold">{planet.title}</span>
@@ -122,18 +165,31 @@ export function SolarSystem() {
     );
   }
 
-  const planet = planets[hud.index];
-  const open = hud.step > 0;
-  const reveal = (step: number) =>
-    cn(
-      "transition duration-500 ease-out motion-reduce:transition-none",
-      hud.step >= step ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0",
-    );
-
+  // Held invisible behind the welcome, then animated in
+  const arrive = opened ? "from-left" : "opacity-0";
+  const open = hud.step > 0 && !launching;
   return (
-    <section ref={section} id="work" className="relative h-[1400lvh] bg-[#060913]">
+    <>
+      <Welcome
+        onOpen={() => {
+          openedRef.current = true;
+          setOpened(true);
+        }}
+      />
+      <NavBar
+        className={cn(
+          "fixed inset-x-0 top-0 z-40 bg-background/90 px-4 backdrop-blur transition duration-700 ease-out sm:px-8",
+          opened && !launching ? "translate-y-0 opacity-100" : "-translate-y-full opacity-0",
+        )}
+        onNavigate={(href) => {
+          if (href === "/#work") go(0);
+          else document.querySelector(href.slice(1))?.scrollIntoView({ behavior: "instant" });
+          return true;
+        }}
+      />
+    <section ref={section} id="work" className="relative h-[1500lvh] bg-background">
       {/* Keyboard and screen-reader route to every project */}
-      <ul className="sr-only">
+      <ul className="sr-only focus-within:not-sr-only focus-within:fixed focus-within:left-3 focus-within:top-16 focus-within:z-50 focus-within:flex focus-within:flex-col focus-within:gap-1 focus-within:rounded-md focus-within:border focus-within:bg-card focus-within:p-3 focus-within:text-sm">
         {planets.map((item) => (
           <li key={item.slug}>
             <Link href={`/work/${item.slug}`}>
@@ -144,53 +200,68 @@ export function SolarSystem() {
       </ul>
 
       <div ref={stage} className="sticky top-0 h-dvh overflow-hidden">
-        <div ref={canvasHost} className="absolute inset-0" aria-hidden />
-
-        <nav className="absolute inset-x-0 top-0 z-20 flex h-14 items-center justify-between gap-3 px-4 sm:px-8">
-          <span className="hidden font-heading font-bold sm:block">{site.name}</span>
-          <ul className="flex w-full justify-between text-[13px] text-slate-300 sm:w-auto sm:gap-7 sm:text-sm">
-            {nav.map((item) => (
-              <li key={item.label}>
-                <a
-                  href={item.href}
-                  onClick={(event) => {
-                    if (item.href !== "#work") return;
-                    event.preventDefault();
-                    jump(0);
-                  }}
-                  className="block py-3 hover:text-white"
-                >
-                  {item.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <div
+          ref={canvasHost}
+          aria-hidden
+          // Sideways swipes turn the system; up and down still scrolls the page
+          className={cn("absolute inset-0 touch-pan-y select-none", hero && "cursor-grab active:cursor-grabbing")}
+          onPointerDown={(event) => {
+            drag.current = { x: event.clientX, y: event.clientY, moved: 0 };
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }}
+          onPointerMove={(event) => {
+            const from = drag.current;
+            if (!from || !hero) return;
+            const dx = event.clientX - from.x;
+            const dy = event.clientY - from.y;
+            engine.current?.scene.rotate(dx, dy);
+            drag.current = { x: event.clientX, y: event.clientY, moved: from.moved + Math.abs(dx) + Math.abs(dy) };
+          }}
+          onPointerUp={(event) => {
+            const tapped = drag.current && drag.current.moved < 6;
+            drag.current = null;
+            if (!tapped || !hero) return;
+            const box = event.currentTarget.getBoundingClientRect();
+            const planetAt = engine.current?.scene.pick(event.clientX - box.left, event.clientY - box.top) ?? -1;
+            if (planetAt >= 0) go(planetAt);
+          }}
+          onPointerCancel={() => (drag.current = null)}
+        />
 
         <header
           className={cn(
-            "pointer-events-none absolute inset-x-0 top-16 z-10 flex flex-col gap-3 px-5 transition duration-500 md:top-1/4 md:max-w-md md:px-8 lg:max-w-lg",
+            "pointer-events-none absolute inset-x-0 top-16 z-10 flex flex-col gap-3 px-5 transition duration-500 md:top-[18%] md:max-w-md md:px-8 lg:max-w-lg",
             hero ? "opacity-100" : "-translate-y-4 opacity-0",
           )}
         >
-          <p className="font-mono text-[11px] text-slate-400">
+          <p className={cn("font-mono text-[11px] text-muted-foreground", arrive)} style={{ animationDelay: "1.6s" }}>
             {site.role} · {site.location}
           </p>
-          <h1 className="text-3xl font-bold leading-tight sm:text-4xl lg:text-6xl">{site.headline}</h1>
-          <p className="max-w-md text-sm leading-relaxed text-slate-300 lg:text-base">{site.description}</p>
+          <PaintedHeadline drawn={opened} />
+          <p className={cn("max-w-md text-[13px] leading-relaxed text-muted-foreground lg:text-base", arrive)} style={{ animationDelay: "2.4s" }}>
+            {site.about}
+          </p>
+          <dl className={cn("hidden gap-8 pt-2 sm:flex", arrive)} style={{ animationDelay: "2.8s" }}>
+            {[...site.facts, { value: String(planets.length), label: "projects to explore" }].map((fact) => (
+              <div key={fact.label} className="flex flex-col-reverse">
+                <dt className="font-mono text-[11px] text-muted-foreground">{fact.label}</dt>
+                <dd className="font-heading text-2xl font-bold text-primary">{fact.value}</dd>
+              </div>
+            ))}
+          </dl>
         </header>
         <p
           className={cn(
-            "pointer-events-none absolute inset-x-0 bottom-14 z-10 text-center font-mono text-xs text-slate-400 transition-opacity",
-            hero ? "opacity-100" : "opacity-0",
+            "pointer-events-none absolute inset-x-0 bottom-14 z-10 text-center font-mono text-xs text-muted-foreground transition-opacity",
+            start && opened ? "opacity-100 delay-[7s]" : "opacity-0",
           )}
         >
-          Scroll to explore system <span className="inline-block animate-bounce motion-reduce:animate-none">↓</span>
+          Drag to look around · Scroll to explore <span aria-hidden className={cn("inline-block", !paused && "animate-bounce motion-reduce:animate-none")}>↓</span>
         </p>
 
         <p
           ref={sunLabel}
-          className="pointer-events-none invisible absolute left-0 top-0 whitespace-nowrap font-mono text-[10px] tracking-[0.25em] text-sky-200"
+          className="pointer-events-none invisible absolute left-0 top-0 whitespace-nowrap font-mono text-[10px] tracking-[0.25em] text-muted-foreground"
         >
           PORTFOLIO ORBIT
         </p>
@@ -202,78 +273,44 @@ export function SolarSystem() {
             }}
             type="button"
             tabIndex={-1}
-            onClick={() => jump(i)}
-            className="invisible absolute left-0 top-0 whitespace-nowrap rounded-full border bg-[#060913]/75 px-2.5 py-1 font-mono text-[10px] sm:text-xs"
-            style={{ borderColor: item.accent }}
+            onClick={() => go(i)}
+            className="invisible absolute left-0 top-0 whitespace-nowrap rounded-full border border-primary bg-card/90 px-2.5 py-1.5 font-mono text-[10px] sm:text-xs"
           >
             {item.short}
           </button>
         ))}
 
-        {/* HUD: bottom sheet on phones, right-hand panel from 768px */}
-        <aside
-          aria-live="polite"
-          inert={!open}
-          className={cn(
-            "absolute inset-x-0 bottom-0 z-10 h-[55dvh] p-3 pb-11 transition duration-500 ease-out motion-reduce:transition-none",
-            "md:inset-y-0 md:left-auto md:right-[5%] md:my-auto md:h-[min(40rem,80dvh)] md:w-[45%] md:max-w-xl md:p-0",
-            open ? "translate-x-0 translate-y-0 opacity-100" : "translate-y-full opacity-0 md:translate-x-16 md:translate-y-0",
-          )}
-        >
-          <div
-            className="relative flex h-full flex-col gap-2 overflow-y-auto rounded-xl border bg-slate-950/55 p-4 backdrop-blur-lg md:gap-4 md:p-6"
-            style={{ borderColor: `${planet.accent}66`, boxShadow: `0 0 40px ${planet.accent}22` }}
-          >
-            {["left-1.5 top-1.5 border-l-2 border-t-2", "right-1.5 top-1.5 border-r-2 border-t-2", "bottom-1.5 left-1.5 border-b-2 border-l-2", "bottom-1.5 right-1.5 border-b-2 border-r-2"].map(
-              (corner) => (
-                <span key={corner} aria-hidden className={`absolute size-3 ${corner}`} style={{ borderColor: planet.accent }} />
-              ),
-            )}
-            <div className={cn("flex min-h-20 flex-1 flex-col gap-1.5", reveal(1))}>
-              <p className="font-mono text-[11px] tracking-widest" style={{ color: planet.accent }}>
-                SECTOR 0{hud.index + 1} {"//"} {planet.sector}
-              </p>
-              <div className="min-h-0 flex-1">
-                <Preview index={hud.index} accent={planet.accent} />
-              </div>
-            </div>
-            <div className={reveal(2)}>
-              <h2 className="text-lg font-bold leading-tight md:text-3xl">{planet.title}</h2>
-              <p className="mt-1 text-[13px] leading-snug text-slate-300 md:text-base md:leading-relaxed">{planet.summary}</p>
-            </div>
-            <ul className="flex flex-wrap gap-1.5 font-mono text-[10px] md:text-xs">
-              {planet.stack.map((tool, i) => (
-                <li key={tool} className={cn("rounded border border-slate-600 px-2 py-0.5", reveal(3))} style={{ transitionDelay: `${i * 70}ms` }}>
-                  {tool}
-                </li>
-              ))}
-            </ul>
-            <Link
-              href={`/work/${planet.slug}`}
-              className={cn("flex h-10 shrink-0 items-center justify-center rounded-md text-sm font-semibold text-slate-950 md:h-11", reveal(3))}
-              style={{ background: planet.accent }}
-            >
-              Launch Project ↗
-            </Link>
-          </div>
-        </aside>
+        <OrbitControls
+          visible={hero && opened}
+          disabled={!hero}
+          paused={paused}
+          onTurn={(angle) => engine.current?.scene.turnBy(angle)}
+          onPause={() => {
+            pausedRef.current = !paused;
+            setPaused(!paused);
+          }}
+        />
 
-        <ul className="absolute bottom-1 left-1/2 z-20 flex -translate-x-1/2 md:bottom-4 md:left-[22.5%]">
-          {planets.map((item, i) => {
-            const active = !hero && hud.index === i;
-            return (
-              <li key={item.slug}>
-                <button type="button" onClick={() => jump(i)} aria-label={`Go to ${item.title}`} aria-current={active} className="grid size-9 place-items-center">
-                  <span
-                    className={cn("block h-2 rounded-full transition-all", active ? "w-6" : "w-2 opacity-50")}
-                    style={{ background: item.accent }}
-                  />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <ProjectPanel
+          index={hud.index}
+          step={hud.step}
+          open={open}
+          onClose={() => go(-1)}
+          onLaunch={(event) => launch(event, hud.index)}
+        />
+
+        <PlanetDots active={hero ? -1 : hud.index} onSelect={go} />
+
+        {/* Black flash at the end of the dive */}
+        <div
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute inset-0 z-30 bg-black",
+            launching ? "opacity-100 transition-opacity delay-700 duration-300" : "opacity-0",
+          )}
+        />
       </div>
     </section>
+    </>
   );
 }

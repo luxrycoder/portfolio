@@ -14,16 +14,49 @@ import taskWebsite from "@/assets/work/task-website.jpg";
 
 export const site = {
   name: "Jeremiah Oyebode",
+  // Netlify sets URL at build time, to the custom domain once there is one
+  url: process.env.URL ?? "http://localhost:3000",
   role: "Enterprise Systems Engineer",
-  focus: "Architecture, Azure & Full-Stack",
   location: "Lagos",
-  headline: "Platforms that hold up in production.",
+  // A square image in public/. me-head.webp is the cut-out used by portrait.tsx
+  photo: "/me.webp",
+  // Fixed line breaks: the painted headline is SVG text, which does not wrap
+  headlineLines: ["Platforms that", "hold up in", "production."],
+  about:
+    "I design and run business platforms on Azure: customer portals, billing, internal AI tools and the cloud underneath. I also teach frontend engineering.",
+  facts: [
+    { value: "300+", label: "portal users" },
+    { value: "200+", label: "Starlink kits" },
+      ],
   intro:
     "AI can write code. It can't decide what shouldn't be built, what can never be undone, or what to do at 2 a.m. when production breaks.",
   description:
     "I build and run secure, scalable platforms, and use AI to ship them faster.",
   linkedin: "https://www.linkedin.com/in/jeremiah-oyebode-a63a1932a/",
   x: "https://x.com/luxry_01",
+  academy: "https://protechrise.com",
+  // Shown publicly
+  email: "ojeremiah721@gmail.com",
+  // Link to your CV when it is ready, e.g. "/cv.pdf". Empty shows "Resume" greyed out.
+  resume: "",
+  experience: [
+    {
+      role: "Enterprise Systems Engineer",
+      company: "Task Systems Limited",
+    },
+    {
+      role: "Frontend Engineering Tutor",
+      company: "ProTech Rise Academy",
+    },
+    {
+      role: "Full-Stack Developer (contract)",
+      company: "Luxury gold retail brand",
+    },
+    {
+      role: "Software and Frontend Developer",
+      company: "Maziminds",
+    },
+  ],
 };
 
 export type Project = {

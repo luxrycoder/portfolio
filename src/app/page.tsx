@@ -1,52 +1,52 @@
+import { Experience } from "@/components/experience";
+import { InfoCard } from "@/components/info-card";
+import { Contact } from "@/components/contact";
+import { Portrait } from "@/components/portrait";
 import { Shell } from "@/components/shell";
 import { SolarSystem } from "@/components/orbit/solar-system";
-import { buttonVariants } from "@/components/ui/button";
 import { site } from "@/content/site";
-
-const button = "h-11 px-6 text-[15px] font-semibold";
 
 export default function Home() {
   return (
     <main>
       <SolarSystem />
       <Shell>
-      <section id="about" className="flex scroll-mt-6 flex-col gap-4 pt-10">
-        <h2 className="text-3xl font-bold">About</h2>
-        <p className="max-w-2xl text-lg leading-relaxed text-muted-foreground">{site.intro}</p>
-      </section>
+        <span id="content" tabIndex={-1} className="-mb-12 scroll-mt-20" />
+        <section id="about" className="flex scroll-mt-20 flex-col items-center gap-6 pt-10 md:flex-row md:justify-between md:gap-12">
+          {/* The photo sits above the text on phones, to its right on wider screens */}
+          <div className="order-2 flex flex-col gap-4 md:order-1">
+            <h2 className="text-3xl font-bold">About</h2>
+            <p className="max-w-2xl text-lg leading-relaxed text-muted-foreground">{site.intro}</p>
+          </div>
+          <div className="order-1 md:order-2">
+            <Portrait />
+          </div>
+        </section>
 
-      <div className="grid gap-5 md:grid-cols-2">
-        <section id="writing" className="flex scroll-mt-6 flex-col gap-3 rounded border bg-card p-7">
-          <h2 className="font-mono text-xs text-muted-foreground">Writing</h2>
-          <h3 className="text-2xl font-bold">A wallet can lose money without a single error in the logs.</h3>
-          <p className="grow leading-relaxed text-muted-foreground">
+        <Experience />
+
+        <div className="grid gap-5 md:grid-cols-2">
+          <InfoCard
+            id="writing"
+            label="Writing"
+            title="A wallet can lose money without a single error in the logs."
+            href={`${site.linkedin}recent-activity/all/`}
+            linkText="Read my posts on LinkedIn"
+          >
             Two payments arrive in the same moment. Both read the same balance. One disappears.
-          </p>
-          <a href={`${site.linkedin}recent-activity/all/`} className="text-primary hover:underline">
-            Read my posts on LinkedIn
-          </a>
-        </section>
-        <section id="teaching" className="flex scroll-mt-6 flex-col gap-3 rounded border bg-card p-7">
-          <h2 className="font-mono text-xs text-muted-foreground">Teaching</h2>
-          <h3 className="text-2xl font-bold">Frontend Engineering Tutor, ProTech Rise Academy</h3>
-          <p className="leading-relaxed text-muted-foreground">
+          </InfoCard>
+          <InfoCard
+            id="teaching"
+            label="Teaching"
+            title="Frontend Engineering Tutor, ProTech Rise Academy"
+            href={site.academy}
+            linkText="Apply on the ProTech Rise Academy website"
+          >
             I teach frontend engineering to students at ProTech Rise Academy, an online tech bootcamp for young Africans.
-          </p>
-        </section>
-      </div>
-
-      <section id="contact" className="flex scroll-mt-6 flex-col gap-5">
-        <h2 className="text-3xl font-bold">Get in touch</h2>
-        <p className="max-w-xl leading-relaxed text-muted-foreground">{site.description}</p>
-        <div className="flex flex-wrap gap-3">
-          <a href={site.linkedin} className={buttonVariants({ className: button })}>
-            LinkedIn
-          </a>
-          <a href={site.x} className={buttonVariants({ variant: "outline", className: button })}>
-            X
-          </a>
+          </InfoCard>
         </div>
-      </section>
+
+        <Contact />
       </Shell>
     </main>
   );

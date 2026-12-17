@@ -1,6 +1,4 @@
 @import "tailwindcss";
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
 
 @theme inline {
   --color-background: var(--background);
@@ -34,47 +32,161 @@
 }
 
 :root {
+  color-scheme: light;
+  --background: #fafaf8;
+  --foreground: #111111;
+  --card: #ffffff;
+  --card-foreground: #111111;
+  --popover: #ffffff;
+  --popover-foreground: #111111;
+  --primary: #1f4fd8;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f1ec;
+  --secondary-foreground: #111111;
+  --muted: #f1f1ec;
+  --muted-foreground: #55554f;
+  --accent: #f1f1ec;
+  --accent-foreground: #111111;
+  --destructive: #b91c1c;
+  --border: #e2e2dc;
+  --input: #e2e2dc;
+  --ring: #1f4fd8;
+  --radius: 0.625rem;
+}
+
+:root[data-theme="dark"] {
   color-scheme: dark;
-  --background: #0a1420;
-  --foreground: #e6f0fa;
-  --card: #0e1c2c;
-  --card-foreground: #e6f0fa;
-  --popover: #0e1c2c;
-  --popover-foreground: #e6f0fa;
-  --primary: #38bdf8;
-  --primary-foreground: #06121f;
-  --secondary: #132539;
-  --secondary-foreground: #e6f0fa;
-  --muted: #132539;
-  --muted-foreground: #9db2c9;
-  --accent: #132539;
-  --accent-foreground: #e6f0fa;
-  --destructive: #f87171;
-  --border: #24405c;
-  --input: #24405c;
-  --ring: #38bdf8;
-  --radius: 0.25rem;
+  --background: #121210;
+  --foreground: #f2f2ee;
+  --card: #1b1b18;
+  --card-foreground: #f2f2ee;
+  --popover: #1b1b18;
+  --popover-foreground: #f2f2ee;
+  --primary: #8fadff;
+  --primary-foreground: #0b1433;
+  --secondary: #25251f;
+  --secondary-foreground: #f2f2ee;
+  --muted: #25251f;
+  --muted-foreground: #b4b4ab;
+  --accent: #25251f;
+  --accent-foreground: #f2f2ee;
+  --destructive: #fca5a5;
+  --border: #35352f;
+  --input: #35352f;
+  --ring: #8fadff;
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
   body {
     @apply bg-background text-foreground;
-    /* Blueprint grid */
-    background-image:
-      linear-gradient(rgb(56 189 248 / 0.07) 1px, transparent 1px),
-      linear-gradient(90deg, rgb(56 189 248 / 0.07) 1px, transparent 1px);
-    background-size: 40px 40px;
   }
   h1, h2, h3 {
     @apply font-heading tracking-tight;
   }
   html {
-    @apply font-sans scroll-smooth;
+    @apply font-sans;
+    /* The arrow in scroll-pointer.tsx replaces the browser's scrollbar */
+    scrollbar-width: none;
   }
 }
+/* Fades a project page in from the black flash */
+@keyframes from-black {
+  from { opacity: 1; }
+  to { opacity: 0; visibility: hidden; }
+}
+.from-black {
+  animation: from-black 0.5s ease-out forwards;
+}
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
+  .from-black { display: none; }
+}
+
+/* Contact icons: outline first, then brushed in */
+.sketch,
+.paint {
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+}
+[data-drawn="true"] .sketch {
+  /* The outline draws, then goes once the colour is in */
+  animation:
+    stroke 1.2s ease-in-out var(--delay) forwards,
+    vanish 0.4s ease-out calc(var(--delay) + 2.3s) forwards;
+}
+[data-drawn="true"] .paint {
+  animation: stroke 1.3s linear calc(var(--delay) + 1s) forwards;
+}
+@keyframes vanish {
+  to { opacity: 0; }
+}
+@keyframes stroke {
+  to { stroke-dashoffset: 0; }
+}
+
+/* Headline: the same drawing, on letter outlines */
+.ink {
+  stroke-dasharray: 420;
+  stroke-dashoffset: 420;
+}
+[data-drawn="true"] .ink {
+  animation:
+    stroke 1.8s ease-in-out var(--delay) forwards,
+    vanish 0.5s ease-out calc(var(--delay) + 2.8s) forwards;
+}
+
+/* Hero text arriving from the left */
+@keyframes from-left {
+  from { opacity: 0; transform: translateX(-4rem); }
+  to { opacity: 1; transform: none; }
+}
+.from-left {
+  animation: from-left 0.8s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sketch, .paint { stroke-dashoffset: 0; animation: none !important; }
+  .sketch, .ink { opacity: 0; }
+  .from-left { animation: none; }
+}
+
+html::-webkit-scrollbar {
+  display: none;
+}
+
+/* Theme switch: a pulsing drop showing the other theme around the button.
+   Inverting and turning the hue back is close to the real palette, and stays live. */
+.theme-blob {
+  position: fixed;
+  z-index: 70;
+  pointer-events: none;
+  backdrop-filter: invert(0.93) hue-rotate(180deg);
+  border-radius: 50%;
+  animation:
+    grow 0.25s ease-out,
+    amoeba 2.4s ease-in-out infinite;
+}
+@keyframes grow {
+  from { scale: 0.4; }
+}
+@keyframes amoeba {
+  0%, 100% { border-radius: 47% 53% 58% 42% / 45% 48% 52% 55%; transform: scale(1) rotate(0deg); }
+  25% { border-radius: 60% 40% 45% 55% / 55% 60% 40% 45%; transform: scale(1.08) rotate(20deg); }
+  50% { border-radius: 42% 58% 52% 48% / 60% 42% 58% 40%; transform: scale(0.96) rotate(45deg); }
+  75% { border-radius: 55% 45% 38% 62% / 42% 55% 45% 58%; transform: scale(1.07) rotate(15deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-blob { animation: none; }
+}
+
+/* The script in theme-toggle.tsx does the revealing */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
 }
