@@ -63,7 +63,7 @@ export function SolarSystem() {
       progress += (target() - progress) * (still ? 1 : 1 - Math.pow(0.92, delta * 60));
 
       const frame = scene.render(progress, delta);
-      const overview = 1 - Math.min(1, frame.focus * 3);
+      const overview = (1 - Math.min(1, frame.focus * 3)) * frame.reveal;
       frame.labels.forEach((point, i) => place(labels.current[i], point, overview));
       place(sunLabel.current, frame.sun, overview);
 

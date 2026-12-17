@@ -6,6 +6,7 @@ import { glowTexture, planetTexture, random } from "./textures";
 const FOV = 45;
 const RADII = [1.7, 1.6, 1.8, 1.9, 2.1, 1.6];
 const UP = new THREE.Vector3(0, 1, 0);
+const PEN = new THREE.Color("#8fd3ff");
 
 export type ScreenPoint = { x: number; y: number; visible: boolean };
 export type Frame = {
@@ -13,10 +14,34 @@ export type Frame = {
   sun: ScreenPoint;
   /** 0 in the overview, 1 when locked on a planet. */
   focus: number;
+  /** 0 while the intro is still a drawing, 1 once the planets are solid. */
+  reveal: number;
 };
 
 const ease = (t: number) => t * t * (3 - 2 * t);
 const clamp = (t: number) => Math.min(1, Math.max(0, t));
+
+/** Intro, in seconds: the floor, orbits and planets draw, then turn solid. */
+const INTRO = { floor: [0, 1], orbits: [0.5, 2], outlines: [1.5, 2.6], solid: [2.6, 3.5] };
+const INTRO_END = INTRO.solid[1];
+const span = (time: number, [from, to]: number[]) => ease(clamp((time - from) / (to - from)));
+
+/** Reveal a line from its start, like a pen. */
+function draw(line: THREE.Line, amount: number) {
+  const points = line.geometry.getAttribute("position").count;
+  line.geometry.setDrawRange(0, Math.floor((points * amount) / 2) * 2);
+}
+
+function circle(radius: number, color: string, opacity: number) {
+  const points = Array.from({ length: 130 }, (_, k) => {
+    const a = (k / 129) * Math.PI * 2;
+    return new THREE.Vector3(Math.cos(a) * radius, Math.sin(a) * radius, 0);
+  });
+  return new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(points),
+    new THREE.LineBasicMaterial({ color, opacity, transparent: true, depthWrite: false }),
+  );
+}
 
 /** Which two stops the camera is between, and how far. -1 is the overview. */
 function route(progress: number) {
@@ -47,30 +72,38 @@ export function createScene(container: HTMLElement, still: boolean) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 600);
   const glow = glowTexture();
+  // Everything solid, with the opacity it settles at
+  const solids: [THREE.Material, number][] = [];
+  const solid = <T extends THREE.Material>(material: T) => {
+    material.transparent = true;
+    solids.push([material, material.opacity]);
+    return material;
+  };
 
   const sprite = (color: string, size: number, opacity: number) => {
-    const material = new THREE.SpriteMaterial({
+    const material = solid(new THREE.SpriteMaterial({
       map: glow,
       color,
       opacity,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
-    });
+    }));
     const mesh = new THREE.Sprite(material);
     mesh.scale.setScalar(size);
     return mesh;
   };
 
   // Sun, lights and floor
-  scene.add(new THREE.Mesh(new THREE.SphereGeometry(2.6, 32, 24), new THREE.MeshBasicMaterial({ color: "#bfe9ff" })));
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(2.6, 32, 24), solid(new THREE.MeshBasicMaterial({ color: "#bfe9ff" }))));
   scene.add(sprite("#38bdf8", 16, 0.8), sprite("#818cf8", 30, 0.35));
   const light = new THREE.PointLight("#ffffff", 2.6, 0, 0);
   scene.add(light, new THREE.AmbientLight("#8fa8d8", 0.7));
   const grid = new THREE.PolarGridHelper(34, 24, 8, 72, "#1d3a5f", "#1d3a5f");
   grid.position.y = -4;
   (grid.material as THREE.Material).transparent = true;
-  (grid.material as THREE.Material).opacity = 0.35;
   scene.add(grid);
+  const sunOutline = circle(2.6, "#bfe9ff", 1);
+  scene.add(sunOutline);
 
   // Twinkling stars
   const count = mobile ? 500 : 800;
@@ -87,7 +120,7 @@ export function createScene(container: HTMLElement, still: boolean) {
   starGeometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
   starGeometry.setAttribute("phase", new THREE.BufferAttribute(phases, 1));
   const starMaterial = new THREE.ShaderMaterial({
-    uniforms: { time: { value: 0 }, size: { value: 2.2 * renderer.getPixelRatio() } },
+    uniforms: { time: { value: 0 }, fade: { value: 0 }, size: { value: 2.2 * renderer.getPixelRatio() } },
     transparent: true,
     depthWrite: false,
     vertexShader: `
@@ -100,10 +133,11 @@ export function createScene(container: HTMLElement, still: boolean) {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: `
+      uniform float fade;
       varying float alpha;
       void main() {
         if (length(gl_PointCoord - 0.5) > 0.5) discard;
-        gl_FragColor = vec4(0.82, 0.9, 1.0, alpha);
+        gl_FragColor = vec4(0.82, 0.9, 1.0, alpha * fade);
       }`,
   });
   scene.add(new THREE.Points(starGeometry, starMaterial));
@@ -112,7 +146,7 @@ export function createScene(container: HTMLElement, still: boolean) {
   const sphere = new THREE.SphereGeometry(1, mobile ? 32 : 48, mobile ? 24 : 32);
   const atmosphere = (color: string) =>
     new THREE.ShaderMaterial({
-      uniforms: { color: { value: new THREE.Color(color) } },
+      uniforms: { color: { value: new THREE.Color(color) }, fade: { value: 0 } },
       transparent: true,
       side: THREE.BackSide,
       blending: THREE.AdditiveBlending,
@@ -127,17 +161,18 @@ export function createScene(container: HTMLElement, still: boolean) {
         }`,
       fragmentShader: `
         uniform vec3 color;
+        uniform float fade;
         varying vec3 n, v;
         void main() {
           float rim = clamp(-dot(n, v) / 0.55, 0.0, 1.0);
-          gl_FragColor = vec4(color, pow(rim, 2.0) * 0.9);
+          gl_FragColor = vec4(color, pow(rim, 2.0) * 0.9 * fade);
         }`,
     });
 
   const ring = (inner: number, outer: number, color: string, opacity: number) => {
     const mesh = new THREE.Mesh(
       new THREE.RingGeometry(inner, outer, 64),
-      new THREE.MeshBasicMaterial({ color, opacity, transparent: true, side: THREE.DoubleSide, depthWrite: false }),
+      solid(new THREE.MeshBasicMaterial({ color, opacity, side: THREE.DoubleSide, depthWrite: false })),
     );
     mesh.rotation.x = -Math.PI / 2 + 0.35;
     return mesh;
@@ -150,14 +185,14 @@ export function createScene(container: HTMLElement, still: boolean) {
     const texture = planetTexture(i, mobile ? 512 : 1024);
     const surface = new THREE.Mesh(
       sphere,
-      new THREE.MeshPhongMaterial({
+      solid(new THREE.MeshPhongMaterial({
         map: texture,
         emissive: "#ffffff",
         emissiveMap: texture,
         emissiveIntensity: 0.22,
         specular: i === 2 ? "#a8761c" : "#222a3a",
         shininess: i === 2 ? 60 : 14,
-      }),
+      })),
     );
     surface.scale.setScalar(radius);
     surface.rotation.z = 0.18;
@@ -165,25 +200,34 @@ export function createScene(container: HTMLElement, still: boolean) {
     halo.scale.setScalar(radius * 1.18);
     group.add(surface, halo);
 
+    // Line drawing of the globe: rim, equator and two meridians
+    const outline = new THREE.Group();
+    const rim = circle(radius * 1.02, planet.accent, 1);
+    const equator = circle(radius, planet.accent, 0.6);
+    equator.rotation.x = Math.PI / 2 - 0.35;
+    const meridian = circle(radius, planet.accent, 0.6);
+    meridian.rotation.y = 1.1;
+    const second = circle(radius, planet.accent, 0.6);
+    second.rotation.y = -1.1;
+    outline.add(rim, equator, meridian, second);
+    group.add(outline);
+
     // Starlink one ring, ProTech two soft rings, Task Systems a double ring
     if (i === 0) group.add(ring(radius * 1.45, radius * 1.52, planet.accent, 0.8));
     if (i === 3) group.add(ring(radius * 1.35, radius * 1.6, "#34d399", 0.35), ring(radius * 1.62, radius * 1.68, planet.accent, 0.8));
     if (i === 4) group.add(ring(radius * 1.35, radius * 1.5, "#fdba74", 0.6), ring(radius * 1.58, radius * 1.72, "#c2410c", 0.6));
 
-    const path = new THREE.LineLoop(
-      new THREE.BufferGeometry().setFromPoints(
-        Array.from({ length: 128 }, (_, k) => {
-          const a = (k / 128) * Math.PI * 2;
-          return new THREE.Vector3(Math.cos(a) * orbit, 0, Math.sin(a) * orbit);
-        }),
-      ),
-      new THREE.LineBasicMaterial({ color: "#2b4a70", transparent: true, opacity: 0.55 }),
-    );
+    const path = circle(orbit, "#3b6494", 0.6);
+    path.rotation.x = Math.PI / 2;
     scene.add(path, group);
 
     return {
       group,
       surface,
+      halo,
+      outline,
+      rim,
+      path,
       radius,
       orbit,
       // How far the planet and its rings reach, in radii
@@ -254,18 +298,47 @@ export function createScene(container: HTMLElement, still: boolean) {
   const lookAt = new THREE.Vector3();
   const control = new THREE.Vector3();
   let time = 0;
+  let intro = still ? INTRO_END : 0;
+  let first = true;
 
   function render(progress: number, delta: number): Frame {
     if (!still) time += delta;
     starMaterial.uniforms.time.value = time;
+
+    // Skip the intro if the page opens part-way down, hurry it if the visitor scrolls
+    if (first && progress > HERO / 2) intro = INTRO_END;
+    first = false;
+    intro += delta * (progress > 0.01 ? 5 : 1);
+    const reveal = span(intro, INTRO.solid);
+    const spin = still ? 0 : span(intro, [INTRO_END - 0.3, INTRO_END + 1]);
+    starMaterial.uniforms.fade.value = span(intro, INTRO.floor);
+    solids.forEach(([material, opacity]) => (material.opacity = opacity * reveal));
+    draw(grid, span(intro, INTRO.floor));
+    (grid.material as THREE.Material).opacity = 0.8 - 0.45 * reveal;
+    draw(sunOutline, span(intro, INTRO.orbits));
+    (sunOutline.material as THREE.Material).opacity = 1 - reveal;
     const { from, to, t } = route(progress);
 
     bodies.forEach((body, i) => {
       body.weight = (i === to ? t : 0) + (i === from ? 1 - t : 0);
       // Revolution slows to a stop while a planet is in focus
-      if (!still) body.angle += delta * (0.5 / body.orbit) * (1 - clamp(body.weight * 2));
+      body.angle += spin * delta * (0.5 / body.orbit) * (1 - clamp(body.weight * 2));
       body.group.position.set(Math.cos(body.angle) * body.orbit, 0, Math.sin(body.angle) * body.orbit);
-      if (!still) body.surface.rotation.y += delta * 0.18;
+      body.surface.rotation.y += spin * delta * 0.18;
+
+      // Orbits draw from the inside out, then each globe is sketched
+      draw(body.path, span(intro, [INTRO.orbits[0] + i * 0.12, INTRO.orbits[1] - (5 - i) * 0.12]));
+      // Brighter while drawing, then back to a faint guide
+      (body.path.material as THREE.LineBasicMaterial).color.set("#3b6494").lerp(PEN, 1 - reveal);
+      (body.path.material as THREE.Material).opacity = 1 - 0.4 * reveal;
+      const sketch = span(intro, [INTRO.outlines[0] + i * 0.08, INTRO.outlines[1] - (5 - i) * 0.08]);
+      body.outline.visible = reveal < 1;
+      body.outline.children.forEach((child, k) => {
+        const line = child as THREE.Line;
+        draw(line, sketch);
+        (line.material as THREE.Material).opacity = (k ? 0.6 : 1) * (1 - reveal);
+      });
+      (body.halo.material as THREE.ShaderMaterial).uniforms.fade.value = reveal;
     });
 
     const a = pose(from);
@@ -289,12 +362,15 @@ export function createScene(container: HTMLElement, still: boolean) {
     const y = THREE.MathUtils.lerp(a.y, b.y, t);
     camera.setViewOffset(width, height, width / 2 - x, height / 2 - y, width, height);
     camera.updateMatrixWorld();
+    sunOutline.quaternion.copy(camera.quaternion);
+    bodies.forEach((body) => body.rim.quaternion.copy(camera.quaternion));
     renderer.render(scene, camera);
 
     return {
       labels: bodies.map((body) => toScreen(body.group.position, body.radius + 1)),
       sun: toScreen(origin, -4),
       focus: (to >= 0 ? t : 0) + (from >= 0 ? 1 - t : 0),
+      reveal,
     };
   }
 
