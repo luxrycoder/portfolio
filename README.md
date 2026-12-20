@@ -1,11 +1,37 @@
-# Portfolio
+# Jeremiah Oyebode (Luxry): portfolio
 
-Next.js (App Router, Cache Components), TypeScript, Tailwind and three.js.
+My projects as planets in a scroll-driven 3D solar system.
 
-    npm run dev      # develop
-    npm run lint
-    npm run build
+**Live:** https://luxry-portfolio.netlify.app
 
-- Text and projects: `src/content/site.ts`. Screenshots: `src/assets/work`.
-- Colours for both themes: `src/app/globals.css`. The 3D scene keeps its own copy in `src/components/orbit/scene.ts`.
-- `src/components/orbit`: the scroll-driven solar system.
+## What's in it
+
+- **Solar system:** plain three.js. Scroll to visit each project, drag to look around, click a planet to fly to it.
+- **Drawn-in details:** the headline and icons are outlined, then brushed in with colour.
+- **Light and dark:** the new theme spreads out from the toggle button, using the View Transitions API.
+- **Accessibility:** keyboard route to every project, buttons as an alternative to dragging, a pause control, and reduced-motion support. Lighthouse scored accessibility 100 on the home and a project page in a local production build.
+- **No drag or WebGL needed:** every project also has its own page, and without WebGL the home page lists them.
+
+## Built with
+
+Next.js (App Router, Cache Components), React, TypeScript, Tailwind CSS 4, three.js. Hosted on Netlify.
+
+## Run it
+
+```bash
+npm install
+npm run dev
+npm run lint
+npm run build
+```
+
+## Where things are
+
+| Path | Contents |
+|---|---|
+| `src/content/site.ts` | All text and projects |
+| `src/assets/work` | Project screenshots |
+| `src/app/globals.css` | Colours for both themes |
+| `src/components/orbit` | The 3D scene and its controls |
+
+The 3D scene keeps its own copy of the theme colours in `src/components/orbit/scene.ts`.
